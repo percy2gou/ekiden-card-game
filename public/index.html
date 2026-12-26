@@ -23,10 +23,12 @@ input,select{font:inherit;margin:3px;padding:7px;color:inherit;background:var(--
 .ctl{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:6px 0;z-index:2}.ctl p{margin:4px 0}
 .tv{background:#0b1530;color:#fff;margin:10px 0;border-radius:6px;overflow:hidden;font-variant-numeric:tabular-nums}
 .tv h3{margin:0;padding:6px 8px;font-size:14px;background:linear-gradient(90deg,#8f0f24,#14213d)}.tv h3 span{background:#fff;color:#8f0f24;padding:1px 7px;margin-right:8px}
-.row{display:grid;grid-template-columns:2em 1.3em minmax(0,1fr) 4.9em;gap:6px;align-items:center;padding:4px 8px;border-top:1px solid #2b3a66}
+.row{display:grid;grid-template-columns:2em 1.3em minmax(0,1fr) 7.2em;gap:6px;align-items:center;padding:4px 8px;border-top:1px solid #2b3a66}
 .row b{background:#fff;color:#0b1530;text-align:center;border-radius:3px}.row div{font-weight:bold}.row small{display:block;font-weight:normal;font-size:11px;color:#c3cbe0}
 .row time{text-align:right;font-weight:bold}.row .leg{color:#ffe14d}.head{font-size:11px;color:#c3cbe0}.head i{font-style:normal}.up{color:#ff5468}.dn{color:#54a8ff}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 10px;align-items:start}.solo h3,.best h3{background:linear-gradient(90deg,#7a5b00,#14213d)}.best{border:2px solid #ffe14d}.solo time,.best time{color:#ffe14d}
+.row time small{color:#c3cbe0}.row time small.in{color:#7ee08a}.row time small.out{color:#ffb35c}
+.seeded>.row:nth-child(11),.seeded>.tv:first-child>.row:nth-child(11){border-bottom:3px solid #7ee08a}
 </style></head><body><main><h1>箱根駅伝カードバトル</h1><div id="app"></div><div id="log"></div></main><script>
 // 区間タイムは mmss（6028 = 1時間00分28秒）。第95〜102回
 const D101=`青山学院大|宇田川瞬矢6251 黒田朝日6544 鶴川正也6151 太田蒼生6024 若林宏樹6911 野村昭夢5647 白石光星6310 塩出翔太6414 田中悠登6840 小河原陽琉6827
@@ -220,11 +222,14 @@ let P,H,k,turn,deck,lv;
 function view(html,label,fn){$("app").innerHTML=html+(label?`<p><button class="go" id="next">${label}</button></p>`:"");if(label)$("next").onclick=fn;scrollTo(0,0)}
 function setup(){$("log").innerHTML="";view(`<p>第95〜102回大会の選手カードで対戦します。チーム数が人数より多い分は、CPUチームが入ります。</p>
 <p><label>① プレイする人数（1〜30）<input id="num" type="number" inputmode="numeric" min="1" max="30" value="2"></label></p><p><label>② チーム数（2〜30）<input id="tm" type="number" inputmode="numeric" min="2" max="30" value="8"></label></p>
-<p><label>CPUの強さ <select id="lv"><option value="1">1（弱い）</option><option value="2">2</option><option value="3" selected>3（ふつう）</option><option value="4">4</option><option value="5">5（強い）</option></select></label></p><div id="names"></div><p id="err" role="alert"></p>`,"ゲームを始める",()=>{const n=+$("num").value,t=+$("tm").value;
+<p><label>CPUの強さ <select id="lv"><option value="1">1（弱い）</option><option value="2">2</option><option value="3" selected>3（ふつう）</option><option value="4">4</option><option value="5">5（強い）</option></select></label></p><div id="names"></div><p>CPUの名前（空欄はCPU1、CPU2…）</p><div id="cpus"></div><p id="err" role="alert"></p>`,"ゲームを始める",()=>{const n=+$("num").value,t=+$("tm").value;
 if(!(Number.isInteger(n)&&Number.isInteger(t)&&n>=1&&n<=30&&t>=2&&t<=30&&t>=n)){$("err").textContent="人数は1〜30、チーム数は2〜30で、人数以上の数を入れてください。";return}
 lv=+$("lv").value;H=[...$("names").querySelectorAll("input")].map((e,i)=>({n:esc(e.value.trim()||`プレイヤー${i+1}`),t:0}));
-P=[...H,...Array.from({length:t-n},(_,i)=>({n:`CPU${i+1}`,cpu:true,t:0}))];k=0;section()});
-const names=()=>{const n=Math.min(30,Math.max(0,Math.floor(+$("num").value)||0)),old=[...$("names").querySelectorAll("input")].map(e=>e.value);$("names").innerHTML=Array.from({length:n},(_,i)=>`<input aria-label="プレイヤー${i+1}の名前" placeholder="プレイヤー${i+1}" maxlength="12">`).join("");$("names").querySelectorAll("input").forEach((e,i)=>e.value=old[i]||"")};$("num").oninput=names;names()}
+P=[...H,...[...$("cpus").querySelectorAll("input")].slice(0,t-n).map((e,i)=>({n:esc(e.value.trim()||`CPU${i+1}`),cpu:true,t:0}))];k=0;section()});
+const fill=(id,n,label)=>{const old=[...$(id).querySelectorAll("input")].map(e=>e.value);$(id).innerHTML=Array.from({length:Math.max(0,Math.min(30,n||0))},(_,i)=>`<input aria-label="${label}${i+1}の名前" placeholder="${label}${i+1}" maxlength="12">`).join("");$(id).querySelectorAll("input").forEach((e,i)=>e.value=old[i]||"")};
+const names=()=>{const n=Math.floor(+$("num").value),t=Math.floor(+$("tm").value);fill("names",n,"プレイヤー");fill("cpus",Math.min(t,30)-n,"CPU")};$("num").oninput=$("tm").oninput=names;names()}
+const seed=(o,n,key)=>P.length<=20?"":n<10?`<small class="in">シード圏 ${ms(o[10][key]-o[n][key])}差</small>`:`<small class="out">シードまで ${ms(o[n][key]-o[9][key])}</small>`;
+function result(){const o=[...P].sort((a,b)=>a.t-b.t),s=P.length>20;view(`<h2>優勝は${o[0].n}！　${f(o[0].t)}</h2><div class="tv${s?" seeded":""}"><h3>総合順位${s?"（10位までシード権）":""}</h3>${o.map((p,i)=>`<div class="row"><b>${i+1}</b><span></span><div>${p.n}${s&&i<10?" 🎽シード":""}</div><time>${f(p.t)}${i?`<small>トップと ${ms(p.t-o[0].t)}</small>`:""}${seed(o,i,"t")}</time></div>`).join("")}</div>`,"もう一度遊ぶ",setup)}
 function section(){deck=R.map(t=>t.r[k]);const v=deck.map(x=>x.s).sort((a,b)=>a-b),m=Math.round(v.length*.1);cut={lo:v[m-1],hi:v[v.length-Math.round(v.length*.15)],good:v[Math.round(v.length*.3)-1]};turn=0;handoff()}
 let cut;
 function take(boost){const w=deck.map(c=>(c.s>=cut.hi?.2:c.s<=cut.lo?.3:1)*(boost&&c.s<=cut.good?4:1));let r=Math.random()*w.reduce((a,b)=>a+b,0),i=w.findIndex(x=>(r-=x)<0);return deck.splice(i<0?0:i,1)[0]}
@@ -248,15 +253,15 @@ $("pz").onclick=e=>{paused=!paused;e.target.textContent=paused?"▶ 再開":"⏸
 P.filter(p=>p.cpu).forEach(p=>{p.c=cpuTake();p.i=item(k)});
 P.forEach(p=>{p.prev=p.t;p.leg=p.c.s+p.i[1];p.t+=p.leg;let off=0;CP[k].forEach(([,d],j)=>{off+=Math.random()*12-6;p[j]=p.prev+p.leg*d/S[k][1]+off})});
 for(const [name,key] of [...CP[k].map(([n,d],j)=>[`${n}（${d}km）`,j]),[k==4?"往路ゴール 芦ノ湖":k==9?"総合ゴール 大手町":`${k+1}区→${k+2}区 中継所`,"t"]]){
-const o=[...P].sort((a,b)=>a[key]-b[key]),bd=document.createElement("section"),done=[];bd.className="pair";
+const o=[...P].sort((a,b)=>a[key]-b[key]),bd=document.createElement("section"),done=[];bd.className="pair";if(P.length>20)bd.classList.add("seeded");
 bd.innerHTML=panel(`${name}　通過順位`,"")+panel("個人タイム順位","","solo");$("log").prepend(bd);const [pass,solo]=bd.children;
 for(let n=0;n<o.length;n++){$("st").textContent=`${name}を通過中　${n}/${o.length}チーム`;await hold(Math.max(500,5000/o.length));
 const p=o[n],d=p.rank?p.rank-(n+1):0;p.rank=n+1;
-pass.insertAdjacentHTML("beforeend",line(n+1,`<span class="${d>0?"up":d<0?"dn":""}" aria-label="${d>0?"順位上昇":d<0?"順位下降":"変動なし"}">${d>0?"▲":d<0?"▼":"―"}</span>`,p,n?"+"+ms(p[key]-o[0][key]):f(p[key])));
+pass.insertAdjacentHTML("beforeend",line(n+1,`<span class="${d>0?"up":d<0?"dn":""}" aria-label="${d>0?"順位上昇":d<0?"順位下降":"変動なし"}">${d>0?"▲":d<0?"▼":"―"}</span>`,p,f(p[key])+(n?`<small>+${ms(p[key]-o[0][key])}</small>`:"")+seed(o,n,key)));
 done.push(p);done.sort((a,b)=>(a[key]-a.prev)-(b[key]-b.prev));
 solo.innerHTML=solo.firstElementChild.outerHTML+done.map((q,i)=>line(i+1,"<span></span>",q,ms(q[key]-q.prev))).join("")}
 await hold(2000)}
 $("log").insertAdjacentHTML("afterbegin",panel("区間順位 トップ5",[...P].sort((a,b)=>a.leg-b.leg).slice(0,5).map((p,i)=>line(i+1,"<span>★</span>",p,ms(p.leg))).join(""),"best"));
-$("st").textContent="区間終了";k++;if(k<10)btn($("app"),`${k+1}区のカードを引く`,section);else{const o=[...P].sort((a,b)=>a.t-b.t);view(`<h2>優勝は${o[0].n}！　${f(o[0].t)}</h2>`,"もう一度遊ぶ",setup)}}
+$("st").textContent="区間終了";k++;if(k<10)btn($("app"),`${k+1}区のカードを引く`,section);else result()}
 setup();
 </script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
